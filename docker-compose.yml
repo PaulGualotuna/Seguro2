@@ -1,0 +1,123 @@
+version: '3.9'
+services:
+
+  # PostgreSQL para Cliente
+  postgres_cliente:
+    image: postgres:15
+    container_name: postgres_cliente
+    environment:
+      POSTGRES_DB: cliente_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: 1234
+    ports:
+      - "5432:5432"
+    volumes:
+      - cliente_data:/var/lib/postgresql/data
+    networks:
+      - seguro-network
+
+  # PostgreSQL para PlanSeguro
+  postgres_plan:
+    image: postgres:15
+    container_name: postgres_plan
+    environment:
+      POSTGRES_DB: plan_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: 1234
+    ports:
+      - "5433:5432"
+    volumes:
+      - plan_data:/var/lib/postgresql/data
+    networks:
+      - seguro-network
+
+  # MySQL para Póliza
+  mysql_poliza:
+    image: mysql:8
+    container_name: mysql_poliza
+    environment:
+      MYSQL_DATABASE: poliza_db
+      MYSQL_ROOT_PASSWORD: 1234
+    ports:
+      - "3307:3306"
+    volumes:
+      - poliza_data:/var/lib/mysql
+    networks:
+      - seguro-network
+
+  # Microservicio Cliente
+  cliente:
+    build: ./Gualotuna_Examen3P
+    container_name: seguro2-cliente-1
+    ports:
+      - "8001:8001"
+    depends_on:
+      - postgres_cliente
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres_cliente:5432/cliente_db
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: 1234
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      SPRING_JPA_SHOW_SQL: "true"
+    networks:
+      - seguro-network
+
+  # Microservicio PlanSeguro
+  plan:
+    build: ./Gualotuna_Examen3P_Plan
+    container_name: seguro2-plan-1
+    ports:
+      - "8002:8002"
+    depends_on:
+      - postgres_plan
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres_plan:5432/plan_db
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: 1234
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      SPRING_JPA_SHOW_SQL: "true"
+    networks:
+      - seguro-network
+
+  # Microservicio Póliza
+  poliza:
+    build: ./Gualotuna_Examen3P_Poliza
+    container_name: seguro2-poliza-1
+    ports:
+      - "8003:8003"
+    depends_on:
+      - mysql_poliza
+      - cliente
+      - plan
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql_poliza:3306/poliza_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: 1234
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      SPRING_JPA_SHOW_SQL: "true"
+      CLIENTE_SERVICE_URL: http://cliente:8001
+      PLAN_SERVICE_URL: http://plan:8002
+    networks:
+      - seguro-network
+
+  # Frontend Angular - ¡NUEVO SERVICIO AGREGADO!
+  frontend:
+    build: ./frontend
+    container_name: seguro2-frontend-1
+    ports:
+      - "8080:80"  # Puerto 8080 en host -> 80 en contenedor
+    depends_on:
+      - cliente
+      - plan
+      - poliza
+    networks:
+      - seguro-network
+
+networks:
+  seguro-network:
+    driver: bridge
+
+volumes:
+  cliente_data:
+  plan_data:
+  poliza_data:
